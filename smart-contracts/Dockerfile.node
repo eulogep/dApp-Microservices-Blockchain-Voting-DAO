@@ -1,0 +1,27 @@
+# Dockerfile pour le nœud Hardhat
+# Ce Dockerfile crée une image qui lance un nœud Hardhat local
+
+FROM node:18-alpine
+
+WORKDIR /app
+
+# Copier les fichiers de dépendances
+COPY package*.json ./
+
+# Installer les dépendances
+RUN npm ci
+
+# Copier le code source
+COPY . .
+
+# Compiler les contrats
+RUN npx hardhat compile
+
+# Exposer les ports
+# 8545: HTTP RPC
+# 8546: WebSocket RPC
+EXPOSE 8545 8546
+
+# Commande pour lancer le nœud
+# --hostname 0.0.0.0 permet d'accepter les connexions externes
+CMD ["npx", "hardhat", "node", "--hostname", "0.0.0.0"]

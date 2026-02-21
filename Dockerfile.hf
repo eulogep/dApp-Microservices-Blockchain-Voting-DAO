@@ -1,0 +1,40 @@
+FROM node:18-slim
+
+# Installer Nginx et bash
+RUN apt-get update && apt-get install -y nginx bash && rm -rf /var/lib/apt/lists/*
+
+# HF Spaces tourne avec l'utilisateur 1000
+RUN useradd -m -u 1000 appuser || true
+
+WORKDIR /app
+
+# Copier tout le projet
+COPY . .
+
+# Installer les dépendances de chaque composant
+RUN cd smart-contracts && npm install --legacy-peer-deps
+RUN cd services/auth-service && npm install
+RUN cd services/transaction-service && npm install
+RUN cd services/event-indexer && npm install
+RUN cd services/audit-service && npm install
+RUN cd frontend && npm install
+
+# Copier la config Nginx
+COPY nginx.conf /etc/nginx/sites-available/default
+
+# Copier et rendre exécutable le script de démarrage
+COPY start.sh /app/start.sh
+RUN chmod +x /app/start.sh
+
+# Donner les permissions à l'utilisateur 1000
+RUN chown -R 1000:1000 /app
+RUN chown -R 1000:1000 /var/log/nginx /var/lib/nginx /run
+
+# Créer le fichier PID nginx accessible
+RUN touch /run/nginx.pid && chown 1000:1000 /run/nginx.pid
+
+USER 1000
+
+EXPOSE 7860
+
+CMD ["bash", "/app/start.sh"]

@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # Mon noeud blockchain local
+  # C'est ici que tous les contrats "vivent"
+  hardhat-node:
+    build: ./smart-contracts
+    ports:
+      - "8545:8545"
+
+  auth-service:
+    build: ./services/auth-service
+    ports:
+      - "3001:3001"
+    environment:
+      - JWT_SECRET=secret_de_3eme_annee
+    depends_on:
+      - hardhat-node
+
+  transaction-service:
+    build: ./services/transaction-service
+    ports:
+      - "3002:3002"
+    environment:
+      - BLOCKCHAIN_URL=http://hardhat-node:8545
+    depends_on:
+      - hardhat-node
+
+  event-indexer:
+    build: ./services/event-indexer
+    ports:
+      - "3003:3003"
+    environment:
+      - WS_BLOCKCHAIN_URL=ws://hardhat-node:8545
+    depends_on:
+      - hardhat-node
+
+  # Service d'audit IA — Analyse les contrats Solidity via Hugging Face
+  audit-service:
+    build: ./services/audit-service
+    ports:
+      - "3004:3004"
+    volumes:
+      - ./smart-contracts/contracts:/app/../../smart-contracts/contracts:ro
+    depends_on:
+      - hardhat-node
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - auth-service
+      - transaction-service
+      - event-indexer
+      - audit-service
+
+networks:
+  default:
+    name: dapp-network
+
+# TODO: Ajouter des volumes pour persister les logs
+# Note d'étudiant : Docker c'est super pour isoler, mais la configuration des réseaux
+# peut vite devenir un casse-tête si on se mélange entre localhost et le nom des services.
